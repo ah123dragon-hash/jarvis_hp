@@ -1,0 +1,37 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Jarvis HP</title>
+<style>*{box-sizing:border-box;margin:0;padding:0}
+body{height:100vh;background:radial-gradient(circle at 50% 45%,#0c2642 0%,#040a14 64%,#020408 100%);color:#e4f7ff;font-family:Segoe UI,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:18px;overflow:hidden;user-select:none}
+.bar{width:100%;display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11px;letter-spacing:1.2px}
+.grp{display:flex;gap:5px}
+.btn{background:rgba(12,38,66,.75);color:#6ae6ff;border:1px solid rgba(106,230,255,.45);border-radius:99px;padding:6px 10px;cursor:pointer;font-size:10px;white-space:nowrap}
+.btn.off{color:#8fa6b8;border-color:rgba(143,166,184,.3)}
+canvas{width:min(82vw,340px);height:min(82vw,340px);cursor:pointer}
+#t{max-width:520px;text-align:center;font-size:15px;line-height:1.45;min-height:56px;color:#daf3ff}
+</style></head><body>
+<div class="bar"><span id="s" style="color:#5ce4ff">SIAP</span><div class="grp"><button id="keyb" class="btn">KEY</button><button id="clr" class="btn">RESET</button><button id="mute" class="btn">SUARA: ON</button></div></div>
+<canvas id="c" width="380" height="380"></canvas>
+<div id="t">Ketuk bola 3D sekali untuk mulai berbicara.</div><script>
+const s=document.getElementById("s"),t=document.getElementById("t"),m=document.getElementById("mute"),clr=document.getElementById("clr"),keyb=document.getElementById("keyb"),cv=document.getElementById("c"),ctx=cv.getContext("2d");
+const HKEY="jarvis_hp_hist_v1",AKEY="jarvis_hp_gemini_key";
+const SYS={role:"system",content:"Kamu Jarvis, asisten suara pribadi berbahasa Indonesia. Jawab singkat (1 sampai 2 kalimat), rapi, jelas, tanpa emoji, dan tanpa tanda bintang."};
+const ENDPOINT="https://generativelanguage."+"googleapis"+".com/v1beta/openai/chat/completions";
+const MODEL="gemini-3.5-flash-lite";
+let hist=[SYS];try{let sv=JSON.parse(localStorage.getItem(HKEY)||"[]");if(Array.isArray(sv)&&sv.length)hist=[SYS].concat(sv.slice(-30));}catch(e){}
+function saveH(){try{localStorage.setItem(HKEY,JSON.stringify(hist.slice(1).slice(-30)));}catch(e){}}
+function askKey(){let cur=localStorage.getItem(AKEY)||"";let v=prompt("Tempel API key Gemini Anda (tersimpan hanya di HP ini):",cur);if(v!==null){localStorage.setItem(AKEY,v.trim());t.textContent=v.trim()?"API key tersimpan. Ketuk bola untuk bicara.":"API key dikosongkan.";}}
+let mode="listen",a=0,busy=false,voiceOn=true,lvl=0,pts=[],an=null,ad=null,rec=null,recOn=false;
+for(let i=0;i<220;i++){let y=1-i/109.5,r=Math.sqrt(1-y*y),th=2.39996*i;pts.push([Math.cos(th)*r,y,Math.sin(th)*r]);}
+function initMic(){if(an)return;navigator.mediaDevices.getUserMedia({audio:true}).then(st=>{let ac=new (window.AudioContext||window.webkitAudioContext)();an=ac.createAnalyser();an.fftSize=128;ac.createMediaStreamSource(st).connect(an);ad=new Uint8Array(an.frequencyBinCount);}).catch(()=>{});}
+function pickV(){let vs=speechSynthesis.getVoices().filter(v=>v.lang.toLowerCase().startsWith("id"));return vs.find(v=>/google|natural|online/i.test(v.name))||vs[0]||null;}
+speechSynthesis.onvoiceschanged=pickV;
+function draw(){if(an&&ad){an.getByteFrequencyData(ad);let sm=0;for(let i=0;i<ad.length;i++)sm+=ad[i];lvl+=((sm/(ad.length*255))*1.8-lvl)*0.25;}if(mode==="speak")lvl=0.28+Math.abs(Math.sin(a*5.2))*0.24;else if(mode==="think")lvl=0.16+Math.abs(Math.sin(a*3.2))*0.1;a+=mode==="think"?0.036:mode==="speak"?0.022:0.01;ctx.clearRect(0,0,380,380);let cx=190,cy=190,R=96+lvl*30;let col=mode==="speak"?"72,255,198":mode==="think"?"255,204,88":"68,224,255";let g=ctx.createRadialGradient(cx,cy,4,cx,cy,R*1.68);g.addColorStop(0,"rgba("+col+",.55)");g.addColorStop(.42,"rgba("+col+",.14)");g.addColorStop(1,"rgba(0,0,0,0)");ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,R*1.68,0,6.28);ctx.fill();for(let b=0;b<36;b++){let ang=b*(6.283/36)+a*0.4;let bar=5+lvl*22+Math.abs(Math.sin(a*4+b*0.7))*(4+lvl*14);let r0=R+42,r1=r0+bar;ctx.strokeStyle="rgba("+col+",.45)";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(cx+Math.cos(ang)*r0,cy+Math.sin(ang)*r0);ctx.lineTo(cx+Math.cos(ang)*r1,cy+Math.sin(ang)*r1);ctx.stroke();}for(let k=0;k<3;k++){ctx.save();ctx.translate(cx,cy);ctx.rotate(a*(k%2?-1.15:1.25)+k*1.05);ctx.scale(1,.28+k*.17);ctx.setLineDash(k===1?[12,7]:k===2?[4,6]:[]);ctx.strokeStyle="rgba("+col+","+(0.78-k*0.18)+")";ctx.lineWidth=k===0?2.2:1.5;ctx.beginPath();ctx.arc(0,0,R+18+k*13,0,6.28);ctx.stroke();ctx.restore();}let cy1=Math.cos(a),sy1=Math.sin(a),cx1=Math.cos(.32+Math.sin(a*.5)*.12),sx1=Math.sin(.32+Math.sin(a*.5)*.12);let pr=[];for(let i=0;i<pts.length;i++){let p=pts[i],w=1+Math.sin(i*.35+a*6)*lvl*.18,x=p[0]*w*cy1-p[2]*w*sy1,z=p[0]*w*sy1+p[2]*w*cy1,y=p[1]*w*cx1-z*sx1,z2=p[1]*w*sx1+z*cx1,d=(z2+1.4)/2.4;pr.push([cx+x*R,cy+y*R,z2,d]);}for(let i=0;i<pr.length;i++){let q=pr[i];ctx.fillStyle="rgba("+col+","+(0.2+q[3]*0.8).toFixed(2)+")";ctx.beginPath();ctx.arc(q[0],q[1],1.2+q[3]*(2.1+lvl*1.8),0,6.28);ctx.fill();}requestAnimationFrame(draw);}draw();
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function bootRec(){if(busy||recOn||!SR)return;rec=new SR();rec.lang="id-ID";rec.continuous=true;rec.interimResults=false;rec.onstart=()=>{recOn=true;s.textContent="MENDENGARKAN";};rec.onresult=e=>{if(busy)return;let txt="";for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal)txt+=" "+e.results[i][0].transcript;}txt=txt.trim();if(txt.length>1)ask(txt);};rec.onerror=()=>{recOn=false;};rec.onend=()=>{recOn=false;if(!busy)setTimeout(bootRec,320);};try{rec.start();}catch(e){recOn=false;}}
+function done(){busy=false;mode="listen";s.textContent="MENDENGARKAN";setTimeout(bootRec,320);}
+async function ask(q){let k=(localStorage.getItem(AKEY)||"").trim();if(!k){askKey();done();return;}busy=true;mode="think";s.textContent="MEMPROSES";t.textContent="Anda: "+q;if(rec)try{rec.abort();}catch(e){}recOn=false;hist.push({role:"user",content:q});if(hist.length>31)hist=[SYS].concat(hist.slice(-30));saveH();try{let r=await fetch(ENDPOINT,{method:"POST",headers:{"Authorization":"Bearer "+k,"Content-Type":"application/json"},body:JSON.stringify({model:MODEL,messages:hist,temperature:0.4,max_tokens:150})});let j=await r.json();let ans=((j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||"Gagal membaca balasan Gemini.").replace(/[*_`#~>]/g,"").trim();hist.push({role:"assistant",content:ans});saveH();t.textContent=ans;if(voiceOn)speak(ans);else done();}catch(e){t.textContent="Koneksi ke Gemini gagal. Cek internet atau API key.";done();}}
+function speak(ans){mode="speak";s.textContent="BERBICARA";speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(ans);u.lang="id-ID";u.rate=1.02;let v=pickV();if(v)u.voice=v;u.onend=u.onerror=done;speechSynthesis.speak(u);}
+keyb.onclick=askKey;
+m.onclick=()=>{voiceOn=!voiceOn;m.textContent=voiceOn?"SUARA: ON":"SUARA: OFF";m.className=voiceOn?"btn":"btn off";if(!voiceOn){speechSynthesis.cancel();if(mode==="speak")done();}};
+clr.onclick=()=>{hist=[SYS];saveH();t.textContent="Riwayat HP dihapus.";};
+cv.onclick=()=>{speechSynthesis.cancel();initMic();if(!localStorage.getItem(AKEY)){askKey();return;}done();};
+</script></body></html>
