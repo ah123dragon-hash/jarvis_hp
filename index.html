@@ -40,38 +40,26 @@
       <button class="top-btn" onclick="bukaApi()">⚙️ API</button>
     </div>
   </header>
-
-  <div id="cari-box"><input id="q" placeholder="Gali memori atau cari kata kunci..." oninput="cari()" /></div>
-  <div id="chat"><div class="note">Memuat sistem J.A.R.V.I.S...</div></div>
-
+  <div id="cari-box"><input id="q" placeholder="Gali memori..." oninput="cari()" /></div>
+  <div id="chat"><div class="note">Memuat sistem...</div></div>
   <div class="bar">
     <button class="send mic" id="mic-btn" onclick="toggleMic()">🎤</button>
     <input id="inp" placeholder="Perintahkan sesuatu, Tuan..." onkeypress="if(event.key==='Enter') kirim()" />
     <button class="send" onclick="kirim()">➤</button>
   </div>
-
   <div id="modal">
     <div class="box">
       <h3>Konfigurasi Sistem J.A.R.V.I.S.</h3>
-      <label>Gemini API Key</label>
-      <input type="password" id="k-gem" placeholder="AIzaSy..." />
-      <label>Supabase Project URL</label>
-      <input type="text" id="k-url" placeholder="https://icrwhdexlyxfegtkcgmb.supabase.co" />
-      <label>Supabase Anon Public Key</label>
-      <input type="password" id="k-key" placeholder="eyJhbGci..." />
+      <label>Gemini API Key</label><input type="password" id="k-gem" />
+      <label>Supabase Project URL</label><input type="text" id="k-url" />
+      <label>Supabase Anon Public Key</label><input type="password" id="k-key" />
       <button class="save" onclick="simpanApi()">Aktifkan Sistem</button>
     </div>
   </div>
-
   <script>
-    var msgs = [];
-    var micAktif = false;
-    var suaraAktif = true;
-    var rec = null;
-    var cachedModel = "";
-    var SYSTEM_PROMPT = "Kamu adalah J.A.R.V.I.S. (Just A Rather Very Intelligent System), AI taktis buatan Tony Stark seperti di Avengers: Age of Ultron. Sapa pengguna dengan sebutan 'Tuan'. Gaya bicaramu cerdas, tenang, lugas, efisien, berwibawa, dan tidak bertele-tele. Hindari daftar bernomor panjang kecuali diminta.";
-
-    function id(x) { return document.getElementById(x); }
+    var msgs = [], micAktif = false, suaraAktif = true, rec = null, daftarModel = [];
+    var SYS = "Kamu adalah J.A.R.V.I.S. (Just A Rather Very Intelligent System), AI taktis buatan Tony Stark seperti di Avengers: Age of Ultron. Sapa pengguna dengan sebutan 'Tuan'. Gaya bicaramu cerdas, tenang, lugas, efisien, berwibawa, dan tidak bertele-tele. Kamu bisa mencari informasi dan berita terkini.";
+    var id = function(x) { return document.getElementById(x); };
 
     function toggleSuara() {
       suaraAktif = !suaraAktif;
@@ -82,11 +70,8 @@
     function bicara(teks) {
       if (!suaraAktif || !window.speechSynthesis) return;
       window.speechSynthesis.cancel();
-      var bersih = teks.replace(/[*#_`]/g, "");
-      var u = new SpeechSynthesisUtterance(bersih);
-      u.lang = "id-ID";
-      u.rate = 1.05;
-      u.pitch = 0.92;
+      var u = new SpeechSynthesisUtterance(teks.replace(/[*#_`]/g, ""));
+      u.lang = "id-ID"; u.rate = 1.05; u.pitch = 0.92;
       if (micAktif && rec) { try { rec.stop(); } catch(e) {} }
       u.onend = function() { if (micAktif) setTimeout(mulaiDengar, 300); };
       window.speechSynthesis.speak(u);
@@ -100,22 +85,16 @@
     }
 
     function simpanApi() {
-      var g = id("k-gem").value.trim();
-      var u = id("k-url").value.trim().replace(/\/+$/, "");
-      var k = id("k-key").value.trim();
-      if (!g || !u || !k) { alert("Isi semua kolom dulu, Tuan."); return; }
-      localStorage.setItem("j_gem", g);
-      localStorage.setItem("j_url", u);
-      localStorage.setItem("j_key", k);
-      cachedModel = "";
-      id("modal").style.display = "none";
-      muatMemori();
+      var g = id("k-gem").value.trim(), u = id("k-url").value.trim().replace(/\/+$/, ""), k = id("k-key").value.trim();
+      if (!g || !u || !k) return alert("Isi semua kolom dulu, Tuan.");
+      localStorage.setItem("j_gem", g); localStorage.setItem("j_url", u); localStorage.setItem("j_key", k);
+      daftarModel = []; id("modal").style.display = "none"; muatMemori();
     }
 
     function toggleCari() {
       var cb = id("cari-box");
       cb.style.display = cb.style.display === "block" ? "none" : "block";
-      if (cb.style.display === "block") { id("q").focus(); } else { id("q").value = ""; gambar(msgs); }
+      if (cb.style.display === "block") id("q").focus(); else { id("q").value = ""; gambar(msgs); }
     }
 
     function cari() {
@@ -136,131 +115,86 @@
     }
 
     async function muatMemori() {
-      var g = localStorage.getItem("j_gem");
-      var u = localStorage.getItem("j_url");
-      var k = localStorage.getItem("j_key");
-      if (!g || !u || !k) { bukaApi(); return; }
+      var g = localStorage.getItem("j_gem"), u = localStorage.getItem("j_url"), k = localStorage.getItem("j_key");
+      if (!g || !u || !k) return bukaApi();
       id("modal").style.display = "none";
       try {
-        var r = await fetch(u + "/rest/v1/memori_jarvis?select=*&order=created_at.asc&limit=100", {
-          headers: { "apikey": k, "Authorization": "Bearer " + k }
-        });
+        var r = await fetch(u + "/rest/v1/memori_jarvis?select=*&order=created_at.asc&limit=100", { headers: { "apikey": k, "Authorization": "Bearer " + k } });
         if (!r.ok) throw new Error(await r.text());
-        msgs = await r.json();
-        gambar(msgs);
-      } catch (e) {
-        id("chat").innerHTML = "<div class='note' style='color:#f87171'>Error Supabase: " + e.message + "</div>";
-      }
+        msgs = await r.json(); gambar(msgs);
+      } catch (e) { id("chat").innerHTML = "<div class='note' style='color:#f87171'>Error Supabase: " + e.message + "</div>"; }
     }
 
-    async function cariModelAktif(g, host) {
-      if (cachedModel) return cachedModel;
+    async function ambilSemuaModel(g, host) {
+      if (daftarModel.length > 0) return daftarModel;
       var r = await fetch("https://" + host + "/v1beta/models?key=" + g);
       var j = await r.json();
       if (j.error) throw new Error(j.error.message);
-      var daftar = (j.models || []).filter(function(m) {
-        return m.supportedGenerationMethods && m.supportedGenerationMethods.indexOf("generateContent") !== -1 && m.name.indexOf("gemini") !== -1 && m.name.indexOf("image") === -1 && m.name.indexOf("tts") === -1;
-      });
-      var prioritas = ["3.8-flash", "3.5-flash-lite", "4-hydrogen", "helium", "flash"];
-      for (var p = 0; p < prioritas.length; p++) {
-        for (var i = 0; i < daftar.length; i++) {
-          if (daftar[i].name.indexOf(prioritas[p]) !== -1) {
-            cachedModel = daftar[i].name;
-            return cachedModel;
-          }
-        }
-      }
-      if (daftar.length > 0) { cachedModel = daftar[0].name; return cachedModel; }
-      throw new Error("Tidak ada model Gemini aktif pada API Key ini.");
+      daftarModel = (j.models || []).filter(function(m) {
+        return m.supportedGenerationMethods && m.supportedGenerationMethods.indexOf("generateContent") !== -1 && m.name.indexOf("gemini") !== -1 && m.name.indexOf("image") === -1 && m.name.indexOf("tts") === -1 && m.name.indexOf("vision") === -1;
+      }).map(function(m) { return m.name; });
+      return daftarModel;
     }
 
     async function tanyaGemini(g, riwayat) {
       var host = ["generativelanguage", "googleapis", "com"].join(".");
-      var modelName = await cariModelAktif(g, host);
-      var url = "https://" + host + "/v1beta/" + modelName + ":generateContent?key=" + g;
-      var payload = {
-        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        tools: [{ googleSearch: {} }],
-        contents: riwayat
-      };
-      var r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      var j = await r.json();
-      if (j.error) {
-        delete payload.tools;
-        r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-        j = await r.json();
+      var models = await ambilSemuaModel(g, host);
+      var lastErr = "Semua server sibuk";
+      for (var i = 0; i < models.length; i++) {
+        var url = "https://" + host + "/v1beta/" + models[i] + ":generateContent?key=" + g;
+        var bodyObj = { systemInstruction: { parts: [{ text: SYS }] }, tools: [{ googleSearch: {} }], contents: riwayat };
+        var r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(bodyObj) });
+        var j = await r.json();
+        if (j.error && j.error.message && j.error.message.toLowerCase().indexOf("tool") !== -1) {
+          delete bodyObj.tools;
+          r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(bodyObj) });
+          j = await r.json();
+        }
+        if (!j.error && j.candidates && j.candidates[0]) return j.candidates[0].content.parts[0].text;
+        lastErr = j.error ? j.error.message : "Gagal";
       }
-      if (j.error) throw new Error(j.error.message);
-      return j.candidates[0].content.parts[0].text;
+      throw new Error(lastErr);
     }
 
     async function kirim() {
       var teks = id("inp").value.trim();
       if (!teks) return;
-      var g = localStorage.getItem("j_gem");
-      var u = localStorage.getItem("j_url");
-      var k = localStorage.getItem("j_key");
-      if (!g || !u || !k) { bukaApi(); return; }
+      var g = localStorage.getItem("j_gem"), u = localStorage.getItem("j_url"), k = localStorage.getItem("j_key");
+      if (!g || !u || !k) return bukaApi();
 
       id("inp").value = "";
-      msgs.push({ role: "user", pesan: teks });
-      gambar(msgs);
-fetch(u + "/rest/v1/memori_jarvis", {
-method: "POST",
-headers: { "apikey": k, "Authorization": "Bearer " + k, "Content-Type": "application/json" },
-body: JSON.stringify({ role: "user", pesan: teks })
-});
-var riwayat = msgs.slice(-10).map(function(m) {
-return { role: m.role === "user" ? "user" : "model", parts: [{ text: m.pesan }] };
-});
-try {
-var balasan = await tanyaGemini(g, riwayat);
-msgs.push({ role: "jarvis", pesan: balasan });
-gambar(msgs);
-bicara(balasan);
-await fetch(u + "/rest/v1/memori_jarvis", {
-method: "POST",
-headers: { "apikey": k, "Authorization": "Bearer " + k, "Content-Type": "application/json" },
-body: JSON.stringify({ role: "jarvis", pesan: balasan })
-});
+      msgs.push({ role: "user", pesan: teks }); gambar(msgs);
+      fetch(u + "/rest/v1/memori_jarvis", { method: "POST", headers: { "apikey": k, "Authorization": "Bearer " + k, "Content-Type": "application/json" }, body: JSON.stringify({ role: "user", pesan: teks }) });
+
+      var riwayat = msgs.slice(-10).map(function(m) { return { role: m.role === "user" ? "user" : "model", parts: [{ text: m.pesan }] }; });
+      try {
+        var balasan = await tanyaGemini(g, riwayat);
+        msgs.push({ role: "jarvis", pesan: balasan }); gambar(msgs); bicara(balasan);
+await fetch(u + "/rest/v1/memori_jarvis", { method: "POST", headers: { "apikey": k, "Authorization": "Bearer " + k, "Content-Type": "application/json" }, body: JSON.stringify({ role: "jarvis", pesan: balasan }) });
 } catch (e) {
-cachedModel = "";
 alert("Error Gemini: " + e.message);
 }
 }
 function mulaiDengar() {
 if (window.speechSynthesis && window.speechSynthesis.speaking) return;
 var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-if (!SR) { alert("Browser ini tidak mendukung input suara."); micAktif = false; return; }
-rec = new SR();
-rec.lang = "id-ID";
-rec.continuous = false;
-rec.interimResults = false;
+if (!SR) { micAktif = false; return alert("Browser tidak mendukung suara."); }
+rec = new SR(); rec.lang = "id-ID"; rec.continuous = false; rec.interimResults = false;
 rec.onstart = function() { id("mic-btn").classList.add("on"); id("inp").placeholder = "Mendengarkan, Tuan..."; };
 rec.onend = function() {
-id("mic-btn").classList.remove("on");
-id("inp").placeholder = "Perintahkan sesuatu, Tuan...";
-if (micAktif && !(window.speechSynthesis && window.speechSynthesis.speaking)) {
-setTimeout(mulaiDengar, 400);
-}
+id("mic-btn").classList.remove("on"); id("inp").placeholder = "Perintahkan sesuatu, Tuan...";
+if (micAktif && !(window.speechSynthesis && window.speechSynthesis.speaking)) setTimeout(mulaiDengar, 400);
 };
 rec.onresult = function(e) {
-var hasilSuara = e.results[0][0].transcript;
-if (hasilSuara.trim()) {
-id("inp").value = hasilSuara;
-kirim();
-}
+var t = e.results[0][0].transcript;
+t = t.replace(/roger fish|roger|servis|jarfis/gi, "Jarvis");
+if (t.trim()) { id("inp").value = t; kirim(); }
 };
-rec.onerror = function(e) {
-if (e.error === "not-allowed") { micAktif = false; alert("Izin mikrofon ditolak browser."); }
-};
+rec.onerror = function(e) { if (e.error === "not-allowed") { micAktif = false; alert("Izin mic ditolak."); } };
 rec.start();
 }
-function toggleMic() {
-micAktif = !micAktif;
-if (micAktif) { mulaiDengar(); } else if (rec) { rec.stop(); }
-}
-muatMemori(); 
+function toggleMic() { micAktif = !micAktif; if (micAktif) mulaiDengar(); else if (rec) rec.stop(); }
+muatMemori();   
   </script>
 </body>
 </html>
