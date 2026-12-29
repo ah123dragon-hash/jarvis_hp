@@ -22,7 +22,7 @@
     .bar input { flex: 1; padding: 12px; border-radius: 20px; border: 1px solid #334155; background: #0b0f19; color: #fff; font-size: 15px; }
     .send { width: 45px; height: 45px; border-radius: 50%; border: none; background: #38bdf8; color: #000; font-weight: bold; font-size: 18px; flex-shrink: 0; }
     .mic { background: #1e293b; color: #38bdf8; border: 1px solid #334155; }
-    .mic.on { background: #ef4444; color: #fff; border-color: #ef4444; }
+    .mic.on { background: #ef4444; color: #fff; border-color: #ef4444; box-shadow: 0 0 12px #ef4444; }
     #modal { position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 99; }
     .box { background: #131b2e; border: 1px solid #334155; border-radius: 16px; padding: 20px; width: 100%; max-width: 380px; }
     .box h3 { color: #38bdf8; margin-bottom: 12px; }
@@ -44,8 +44,8 @@
   <div id="chat"><div class="note">Memuat memori...</div></div>
 
   <div class="bar">
-    <button class="send mic" id="mic-btn" onclick="suara()">🎤</button>
-    <input id="inp" placeholder="Ketik atau tekan mic..." />
+    <button class="send mic" id="mic-btn" onclick="toggleMic()">🎤</button>
+    <input id="inp" placeholder="Tekan mic 1x untuk bicara terus..." />
     <button class="send" onclick="kirim()">➤</button>
   </div>
 
@@ -64,6 +64,8 @@
 
   <script>
     var msgs = [];
+    var micAktif = false;
+    var rec = null;
     function id(x) { return document.getElementById(x); }
 
     function bukaApi() {
@@ -99,7 +101,7 @@
 
     function gambar(list) {
       var box = id("chat");
-      box.innerHTML = list.length ? "" : "<div class='note'>Terhubung! Silakan sapa Jarvis.</div>";
+      box.innerHTML = list.length ? "" : "<div class='note'>Terhubung! Tekan mic 1x lalu bicara bebas.</div>";
       for (var i = 0; i < list.length; i++) {
         var d = document.createElement("div");
         d.className = "msg " + (list[i].role === "user" ? "user" : "jarvis");
@@ -127,6 +129,26 @@
       }
     }
 
+    async function tanyaGemini(g, riwayat) {
+      var models = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+      var host = ["generativelanguage", "googleapis", "com"].join(".");
+      var lastErr = "";
+      for (var i = 0; i < models.length; i++) {
+        var r = await fetch("https://" + host + "/v1beta/models/" + models[i] + ":generateContent?key=" + g, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: "Kamu adalah J.A.R.V.I.S., asisten pribadi yang cerdas, ringkas, ramah, dan membantu dalam bahasa Indonesia." }] },
+            contents: riwayat
+          })
+        });
+        var j = await r.json();
+        if (!j.error && j.candidates) return j.candidates[0].content.parts[0].text;
+        lastErr = j.error ? j.error.message : "Gagal merespons";
+      }
+      throw new Error(lastErr);
+    }
+
     async function kirim() {
       var teks = id("inp").value.trim();
       if (!teks) return;
@@ -150,18 +172,7 @@
       });
 
       try {
-        var host = ["generativelanguage", "googleapis", "com"].join(".");
-        var r = await fetch("https://" + host + "/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + g, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: "Kamu adalah J.A.R.V.I.S., asisten pribadi yang cerdas, ringkas, ramah, dan membantu dalam bahasa Indonesia." }] },
-            contents: riwayat
-          })
-        });
-        var j = await r.json();
-        if (j.error) throw new Error(j.error.message);
-        var balasan = j.candidates[0].content.parts[0].text;
+        var balasan = await tanyaGemini(g, riwayat);
         msgs.push({ role: "jarvis", pesan: balasan });
         gambar(msgs);
 
@@ -175,18 +186,35 @@
       }
     }
 
-    function suara() {
+    function mulaiDengar() {
       var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) { alert("Browser ini tidak mendukung input suara."); return; }
-      var rec = new SR();
+      if (!SR) { alert("Browser ini tidak mendukung input suara."); micAktif = false; return; }
+      rec = new SR();
       rec.lang = "id-ID";
-      rec.onstart = function() { id("mic-btn").classList.add("on"); };
-      rec.onend = function() { id("mic-btn").classList.remove("on"); };
+      rec.continuous = false;
+      rec.interimResults = false;
+      rec.onstart = function() { id("mic-btn").classList.add("on"); id("inp").placeholder = "Mendengarkan suara..."; };
+      rec.onend = function() {
+        id("mic-btn").classList.remove("on");
+        id("inp").placeholder = "Tekan mic 1x untuk bicara terus...";
+        if (micAktif) { setTimeout(mulaiDengar, 400); }
+      };
       rec.onresult = function(e) {
-        id("inp").value = e.results[0][0].transcript;
-        kirim();
+        var hasilSuara = e.results[0][0].transcript;
+        if (hasilSuara.trim()) {
+          id("inp").value = hasilSuara;
+          kirim();
+        }
+      };
+      rec.onerror = function(e) {
+        if (e.error === "not-allowed") { micAktif = false; alert("Izin mikrofon ditolak browser."); }
       };
       rec.start();
+    }
+
+    function toggleMic() {
+      micAktif = !micAktif;
+      if (micAktif) { mulaiDengar(); } else if (rec) { rec.stop(); }
     }
 
     muatMemori();
