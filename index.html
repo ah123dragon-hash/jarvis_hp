@@ -3,20 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>JARVIS</title>
+  <title>J.A.R.V.I.S.</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
     body { background: #0b0f19; color: #fff; display: flex; flex-direction: column; height: 100dvh; }
-    header { background: #131b2e; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1e293b; }
-    .brand { font-weight: bold; color: #38bdf8; }
+    header { background: #131b2e; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1e293b; }
+    .brand { font-weight: bold; color: #38bdf8; letter-spacing: 1px; }
     button { cursor: pointer; }
-    .top-btn { background: #1e293b; color: #fff; border: 1px solid #334155; padding: 8px 10px; border-radius: 8px; margin-left: 4px; font-size: 13px; }
+    .top-btn { background: #1e293b; color: #fff; border: 1px solid #334155; padding: 7px 9px; border-radius: 8px; margin-left: 4px; font-size: 13px; }
     #cari-box { display: none; padding: 8px 12px; background: #131b2e; border-bottom: 1px solid #1e293b; }
     #cari-box input { width: 100%; padding: 8px 12px; border-radius: 8px; border: 1px solid #334155; background: #0b0f19; color: #fff; }
     #chat { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
-    .msg { max-width: 82%; padding: 10px 14px; border-radius: 14px; font-size: 15px; line-height: 1.4; white-space: pre-wrap; }
+    .msg { max-width: 84%; padding: 10px 14px; border-radius: 14px; font-size: 15px; line-height: 1.45; white-space: pre-wrap; }
     .user { align-self: flex-end; background: #0284c7; }
-    .jarvis { align-self: flex-start; background: #1e293b; }
+    .jarvis { align-self: flex-start; background: #1e293b; border-left: 3px solid #38bdf8; }
     .note { text-align: center; color: #94a3b8; font-size: 13px; margin-top: 20px; }
     .bar { background: #131b2e; padding: 10px; display: flex; gap: 8px; border-top: 1px solid #1e293b; }
     .bar input { flex: 1; padding: 12px; border-radius: 20px; border: 1px solid #334155; background: #0b0f19; color: #fff; font-size: 15px; }
@@ -35,38 +35,61 @@
   <header>
     <div class="brand">● J.A.R.V.I.S.</div>
     <div>
-      <button class="top-btn" onclick="toggleCari()">🔍 Cari</button>
+      <button class="top-btn" id="spk-btn" onclick="toggleSuara()">🔊</button>
+      <button class="top-btn" onclick="toggleCari()">🔍</button>
       <button class="top-btn" onclick="bukaApi()">⚙️ API</button>
     </div>
   </header>
 
   <div id="cari-box"><input id="q" placeholder="Gali memori atau cari kata kunci..." oninput="cari()" /></div>
-  <div id="chat"><div class="note">Memuat memori...</div></div>
+  <div id="chat"><div class="note">Memuat sistem J.A.R.V.I.S...</div></div>
 
   <div class="bar">
     <button class="send mic" id="mic-btn" onclick="toggleMic()">🎤</button>
-    <input id="inp" placeholder="Tekan mic 1x untuk bicara terus..." />
+    <input id="inp" placeholder="Perintahkan sesuatu, Tuan..." onkeypress="if(event.key==='Enter') kirim()" />
     <button class="send" onclick="kirim()">➤</button>
   </div>
 
   <div id="modal">
     <div class="box">
-      <h3>Konfigurasi API Jarvis</h3>
+      <h3>Konfigurasi Sistem J.A.R.V.I.S.</h3>
       <label>Gemini API Key</label>
       <input type="password" id="k-gem" placeholder="AIzaSy..." />
       <label>Supabase Project URL</label>
       <input type="text" id="k-url" placeholder="https://icrwhdexlyxfegtkcgmb.supabase.co" />
       <label>Supabase Anon Public Key</label>
       <input type="password" id="k-key" placeholder="eyJhbGci..." />
-      <button class="save" onclick="simpanApi()">Simpan & Mulai</button>
+      <button class="save" onclick="simpanApi()">Aktifkan Sistem</button>
     </div>
   </div>
 
   <script>
     var msgs = [];
     var micAktif = false;
+    var suaraAktif = true;
     var rec = null;
+    var SYSTEM_PROMPT = "Kamu adalah J.A.R.V.I.S. (Just A Rather Very Intelligent System), AI taktis buatan Tony Stark seperti di Avengers: Age of Ultron. Sapa pengguna dengan sebutan 'Tuan'. Gaya bicaramu cerdas, tenang, lugas, efisien, berwibawa, sedikit berkelas khas pelayan Inggris modern, dan tidak bertele-tele. Hindari format daftar bernomor panjang kecuali diminta. Kamu memiliki akses pencarian berita terkini untuk menjawab kejadian terbaru.";
+
     function id(x) { return document.getElementById(x); }
+
+    function toggleSuara() {
+      suaraAktif = !suaraAktif;
+      id("spk-btn").textContent = suaraAktif ? "🔊" : "🔇";
+      if (!suaraAktif && window.speechSynthesis) window.speechSynthesis.cancel();
+    }
+
+    function bicara(teks) {
+      if (!suaraAktif || !window.speechSynthesis) return;
+      window.speechSynthesis.cancel();
+      var bersih = teks.replace(/[*#_`]/g, "");
+      var u = new SpeechSynthesisUtterance(bersih);
+      u.lang = "id-ID";
+      u.rate = 1.05;
+      u.pitch = 0.92;
+      if (micAktif && rec) { try { rec.stop(); } catch(e) {} }
+      u.onend = function() { if (micAktif) setTimeout(mulaiDengar, 300); };
+      window.speechSynthesis.speak(u);
+    }
 
     function bukaApi() {
       id("k-gem").value = localStorage.getItem("j_gem") || "";
@@ -79,7 +102,7 @@
       var g = id("k-gem").value.trim();
       var u = id("k-url").value.trim().replace(/\/+$/, "");
       var k = id("k-key").value.trim();
-      if (!g || !u || !k) { alert("Isi semua kolom dulu!"); return; }
+      if (!g || !u || !k) { alert("Isi semua kolom dulu, Tuan."); return; }
       localStorage.setItem("j_gem", g);
       localStorage.setItem("j_url", u);
       localStorage.setItem("j_key", k);
@@ -95,13 +118,12 @@
 
     function cari() {
       var v = id("q").value.toLowerCase();
-      var hasil = msgs.filter(function(m) { return (m.pesan || "").toLowerCase().indexOf(v) !== -1; });
-      gambar(hasil);
+      gambar(msgs.filter(function(m) { return (m.pesan || "").toLowerCase().indexOf(v) !== -1; }));
     }
 
     function gambar(list) {
       var box = id("chat");
-      box.innerHTML = list.length ? "" : "<div class='note'>Terhubung! Tekan mic 1x lalu bicara bebas.</div>";
+      box.innerHTML = list.length ? "" : "<div class='note'>Seluruh sistem daring, Tuan. Siap menerima perintah.</div>";
       for (var i = 0; i < list.length; i++) {
         var d = document.createElement("div");
         d.className = "msg " + (list[i].role === "user" ? "user" : "jarvis");
@@ -138,7 +160,8 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            systemInstruction: { parts: [{ text: "Kamu adalah J.A.R.V.I.S., asisten pribadi yang cerdas, ringkas, ramah, dan membantu dalam bahasa Indonesia." }] },
+            systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+            tools: [{ googleSearch: {} }],
             contents: riwayat
           })
         });
@@ -175,6 +198,7 @@
         var balasan = await tanyaGemini(g, riwayat);
         msgs.push({ role: "jarvis", pesan: balasan });
         gambar(msgs);
+        bicara(balasan);
 
         await fetch(u + "/rest/v1/memori_jarvis", {
           method: "POST",
@@ -187,37 +211,38 @@
     }
 
     function mulaiDengar() {
-      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) { alert("Browser ini tidak mendukung input suara."); micAktif = false; return; }
-      rec = new SR();
-      rec.lang = "id-ID";
-      rec.continuous = false;
-      rec.interimResults = false;
-      rec.onstart = function() { id("mic-btn").classList.add("on"); id("inp").placeholder = "Mendengarkan suara..."; };
-      rec.onend = function() {
-        id("mic-btn").classList.remove("on");
-        id("inp").placeholder = "Tekan mic 1x untuk bicara terus...";
-        if (micAktif) { setTimeout(mulaiDengar, 400); }
-      };
-      rec.onresult = function(e) {
-        var hasilSuara = e.results[0][0].transcript;
-        if (hasilSuara.trim()) {
-          id("inp").value = hasilSuara;
-          kirim();
-        }
-      };
-      rec.onerror = function(e) {
-        if (e.error === "not-allowed") { micAktif = false; alert("Izin mikrofon ditolak browser."); }
-      };
-      rec.start();
-    }
-
-    function toggleMic() {
-      micAktif = !micAktif;
-      if (micAktif) { mulaiDengar(); } else if (rec) { rec.stop(); }
-    }
-
-    muatMemori();
+if (window.speechSynthesis && window.speechSynthesis.speaking) return;
+var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SR) { alert("Browser ini tidak mendukung input suara."); micAktif = false; return; }
+rec = new SR();
+rec.lang = "id-ID";
+rec.continuous = false;
+rec.interimResults = false;
+rec.onstart = function() { id("mic-btn").classList.add("on"); id("inp").placeholder = "Mendengarkan, Tuan..."; };
+rec.onend = function() {
+id("mic-btn").classList.remove("on");
+id("inp").placeholder = "Perintahkan sesuatu, Tuan...";
+if (micAktif && !(window.speechSynthesis && window.speechSynthesis.speaking)) {
+setTimeout(mulaiDengar, 400);
+}
+};
+rec.onresult = function(e) {
+var hasilSuara = e.results[0][0].transcript;
+if (hasilSuara.trim()) {
+id("inp").value = hasilSuara;
+kirim();
+}
+};
+rec.onerror = function(e) {
+if (e.error === "not-allowed") { micAktif = false; alert("Izin mikrofon ditolak browser."); }
+};
+rec.start();
+}
+function toggleMic() {
+micAktif = !micAktif;
+if (micAktif) { mulaiDengar(); } else if (rec) { rec.stop(); }
+}
+muatMemori();
   </script>
 </body>
 </html>
